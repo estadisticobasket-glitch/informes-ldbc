@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formulario Virtual - Automatización de Informes de Básquetbol</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts para emular Word / Noto Sans CJK -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Vista previa interactiva en pantalla de la hoja Carta */
+    .word-page {
+      background-color: white;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      min-height: 279.4mm; /* Altura Carta */
+      /* Ajuste de márgenes en pantalla para emular los físicos (1.5cm sup/inf/der, 2cm izq) */
+      padding: 15mm 15mm 15mm 20mm;
+      font-family: Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.5;
+      color: #000;
+      position: relative;
+    }
+
+    /* Estilos de Impresión Físicos y PDF (Tamaño Carta y Márgenes Solicitados) */
+    @media print {
+      @page {
+        size: letter;
+        /* Márgenes: Arriba 1.5cm, Derecha 1.5cm, Abajo 1.5cm, Izquierda 2cm */
+        margin: 1.5cm 1.5cm 1.5cm 2.0cm;
+      }
+      body {
+        background-color: white !important;
+        color: #000 !important;
+      }
+      body * {
+        visibility: hidden;
+      }
+      #printable-report, #printable-report * {
+        visibility: visible;
+      }
+      #printable-report {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100% !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+  <!-- Header / Barra Superior -->
+  <header class="bg-indigo-900 text-white shadow-md py-4 px-6 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-amber-500 text-indigo-900 p-2 rounded-lg font-bold text-xl shadow-inner">
+          🏀
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Sistema de Automatización de Informes</h1>
+          <p class="text-xs text-indigo-200">Asociación Departamental de Basquetbol Cochabamba</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-load-sample" class="bg-amber-500 hover:bg-amber-600 text-indigo-950 font-semibold px-4 py-2 rounded-lg transition-all duration-200 flex items-center gap-2 text-sm shadow">
+          <span>🔄</span> Cargar Ejemplo (Raptors vs Urkupiña)
+        </button>
+        <button id="btn-clear" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 font-semibold px-4 py-2 rounded-lg transition-all duration-200 text-sm">
+          Limpiar Todo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="max-w-7xl mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- SECCIÓN IZQUIERDA: FORMULARIO VIRTUAL (7 Columnas) -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+      
+      <!-- Navegación por Pestañas del Formulario -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-1 flex justify-between gap-1 overflow-x-auto">
+        <button onclick="switchTab('tab-general')" id="btn-tab-general" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-semibold text-indigo-700 bg-indigo-50 transition-all duration-150">
+          📍 General
+        </button>
+        <button onclick="switchTab('tab-equipos')" id="btn-tab-equipos" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150">
+          👥 Equipos
+        </button>
+        <button onclick="switchTab('tab-arbitros')" id="btn-tab-arbitros" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150">
+          🏁 Oficiales
+        </button>
+        <button onclick="switchTab('tab-score')" id="btn-tab-score" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150">
+          📊 Score
+        </button>
+        <button onclick="switchTab('tab-cierre')" id="btn-tab-cierre" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150">
+          📝 Cierre
+        </button>
+        <button onclick="switchTab('tab-historial')" id="btn-tab-historial" class="tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150">
+          🗄️ Historial
+        </button>
+      </div>
+
+      <!-- Formulario Principal -->
+      <form id="arbitraje-form" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col gap-6" onsubmit="event.preventDefault();">
+        
+        <!-- PESTAÑA 1: DATOS GENERALES -->
+        <div id="tab-general" class="tab-content flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-800">1. Datos Generales del Encuentro</h2>
+            <p class="text-xs text-slate-500">Ubicación, fechas y cronograma del partido.</p>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Fecha de Emisión del Informe</label>
+              <input type="text" id="fecha_inform" placeholder="Ej: 25 de mayo de 2026" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Fecha del Partido</label>
+              <input type="text" id="fecha" placeholder="Ej: 24 de mayo" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Categoría / Rama</label>
+              <input type="text" id="categoria_rama" placeholder="Ej: U - 15 VARONES" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Hora Programada Partido</label>
+              <input type="text" id="hora_partido" placeholder="Ej: 20:00" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Coliseo</label>
+              <input type="text" id="coliseo" placeholder="Ej: BOLIVAR" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Provincia Coliseo</label>
+              <input type="text" id="provincia_coliseo" placeholder="Ej: VINTO" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Hora Llegada Comisionado Técnico</label>
+            <input type="text" id="hora_comis" placeholder="Ej: 19:30" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+          </div>
+        </div>
+
+        <!-- PESTAÑA 2: EQUIPOS Y DOCUMENTOS -->
+        <div id="tab-equipos" class="tab-content hidden flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-800">2. Identificación de los Equipos</h2>
+            <p class="text-xs text-slate-500">Equipos contendientes, provincias de origen y control de documentos.</p>
+          </div>
+
+          <!-- Equipo A -->
+          <div class="bg-blue-50/50 rounded-xl p-4 border border-blue-100/70 flex flex-col gap-4">
+            <h3 class="text-sm font-bold text-blue-800 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span> Equipo A (Normalmente Local)
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-blue-700 uppercase tracking-wider mb-1">Nombre Club</label>
+                <input type="text" id="equipo_a" placeholder="Ej: RAPTORS" class="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-blue-700 uppercase tracking-wider mb-1">Provincia</label>
+                <input type="text" id="provincia_a" placeholder="Ej: VINTO" class="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-blue-700 uppercase tracking-wider mb-1">Hora de Entrega de Nómina</label>
+              <input type="text" id="hr_docum_eq_a" placeholder="Ej: 19:50" class="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+            </div>
+          </div>
+
+          <!-- Equipo B -->
+          <div class="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100/70 flex flex-col gap-4">
+            <h3 class="text-sm font-bold text-emerald-800 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span> Equipo B (Normalmente Visitante)
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">Nombre Club</label>
+                <input type="text" id="equipo_b" placeholder="Ej: URKUPIÑA" class="w-full bg-white border border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">Provincia</label>
+                <input type="text" id="provincia_b" placeholder="Ej: QLLO" class="w-full bg-white border border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">Hora de Entrega de Nómina</label>
+              <input type="text" id="hr_docum_eq_b" placeholder="Ej: 19:40" class="w-full bg-white border border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+            </div>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 3: ARBITROS Y OFICIALES DE MESA -->
+        <div id="tab-arbitros" class="tab-content hidden flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-800">3. Árbitros y Oficiales de Mesa</h2>
+            <p class="text-xs text-slate-500">Datos de llegada, procedencia y designación oficial.</p>
+          </div>
+
+          <!-- Árbitro 1 -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col gap-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Primer Árbitro</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="md:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre Completo</label>
+                <input type="text" id="arbitro_1" placeholder="Nombre completo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Localidad/Origen</label>
+                <input type="text" id="localidad_a1" placeholder="Ej: CERCADO" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Hora de Llegada al Recinto</label>
+              <input type="text" id="hr_llegada_a1" placeholder="Ej: 19:15" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <!-- Árbitro 2 -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col gap-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Segundo Árbitro</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="md:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre Completo</label>
+                <input type="text" id="arbitro_2" placeholder="Nombre completo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Localidad/Origen</label>
+                <input type="text" id="localidad_a2" placeholder="Ej: CERCADO" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Hora de Llegada al Recinto</label>
+              <input type="text" id="hr_llegada_a2" placeholder="Ej: 19:25" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <!-- Oficial de Mesa 1 -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col gap-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Oficial de Mesa 1 (Apuntador / Cronometrador)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="md:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre Completo</label>
+                <input type="text" id="of_mesa_1" placeholder="Nombre completo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Localidad/Origen</label>
+                <input type="text" id="localidad_om1" placeholder="Ej: VINTO" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Hora de Llegada al Recinto</label>
+              <input type="text" id="hr_llegada_om1" placeholder="Ej: 17:30" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+
+          <!-- Oficial de Mesa 2 -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col gap-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Oficial de Mesa 2</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="md:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Nombre Completo</label>
+                <input type="text" id="of_mesa_2" placeholder="Nombre completo" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Localidad/Origen</label>
+                <input type="text" id="localidad_om2" placeholder="Ej: VINTO" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Hora de Llegada al Recinto</label>
+              <input type="text" id="hr_llegada_om2" placeholder="Ej: 17:30" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 4: SCORE Y PARCIALES -->
+        <div id="tab-score" class="tab-content hidden flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-800">4. Registro de Puntuación (Scores)</h2>
+            <p class="text-xs text-slate-500">Parciales por cada cuarto. El marcador final se calculará automáticamente.</p>
+          </div>
+
+          <!-- Tabla de Cuartos -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-xs">
+                <tr>
+                  <th class="p-3">Equipo</th>
+                  <th class="p-3 text-center">1º Cuarto</th>
+                  <th class="p-3 text-center">2º Cuarto</th>
+                  <th class="p-3 text-center">3º Cuarto</th>
+                  <th class="p-3 text-center">4º Cuarto</th>
+                  <th class="p-3 text-center bg-indigo-50 text-indigo-900">Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <!-- Fila Equipo A -->
+                <tr>
+                  <td class="p-3 font-semibold text-blue-800 bg-blue-50/20" id="label-score-eqA">Equipo A</td>
+                  <td class="p-3"><input type="number" id="q1_a" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q2_a" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q3_a" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q4_a" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3 text-center font-bold text-lg bg-indigo-50 text-indigo-900" id="total_score_a">0</td>
+                </tr>
+                <!-- Fila Equipo B -->
+                <tr>
+                  <td class="p-3 font-semibold text-emerald-800 bg-emerald-50/20" id="label-score-eqB">Equipo B</td>
+                  <td class="p-3"><input type="number" id="q1_b" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q2_b" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q3_b" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3"><input type="number" id="q4_b" class="w-16 mx-auto text-center border rounded py-1 font-medium bg-slate-50 focus:bg-white" value="0" min="0"></td>
+                  <td class="p-3 text-center font-bold text-lg bg-indigo-50 text-indigo-900" id="total_score_b">0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 5: EVALUACIÓN, OBSERVACIONES Y CIERRE -->
+        <div id="tab-cierre" class="tab-content hidden flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-lg font-bold text-slate-800">5. Evaluación Arbitral, Observaciones y Firma</h2>
+            <p class="text-xs text-slate-500">Auditoría del rendimiento arbitral e incidencias extraordinarias.</p>
+          </div>
+
+          <!-- EVALUACIÓN DEL DESEMPEÑO ARBITRAL -->
+          <div class="bg-amber-50/50 p-4 rounded-xl border border-amber-200/70 flex flex-col gap-4">
+            <h3 class="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+              <span>📊</span> Evaluación del Desempeño
+            </h3>
+            
+            <div class="grid grid-cols-1 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                  Evaluación Árbitro 1 (<span id="lbl_eval_a1" class="text-indigo-800 font-bold">Árbitro 1</span>)
+                </label>
+                <input type="text" id="eval_arbitro_1" placeholder="Ej: Controló bien el juego, buen criterio en faltas de contacto." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                  Evaluación Árbitro 2 (<span id="lbl_eval_a2" class="text-indigo-800 font-bold">Árbitro 2</span>)
+                </label>
+                <input type="text" id="eval_arbitro_2" placeholder="Ej: Adecuada mecánica, buen criterio unificado con árbitro principal." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+                  Rendimiento de Mesa de Control (Oficiales de Mesa)
+                </label>
+                <input type="text" id="eval_oficiales" placeholder="Ej: Trabajo impecable y coordinado, planillas limpias." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Observaciones Generales del Partido</label>
+            <textarea id="observaciones" rows="3" placeholder="Indicar cualquier incidente relevante, retrasos de equipos, faltas administrativas, etc..." class="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"></textarea>
+          </div>
+
+          <!-- BOTÓN PARA GUARDAR EN EL HISTORIAL DE LA GESTIÓN -->
+          <div class="pt-2">
+            <button type="button" onclick="guardarEnHistorial()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all duration-150 flex items-center justify-center gap-2">
+              💾 Registrar y Guardar Partido en Historial
+            </button>
+            <p class="text-[11px] text-slate-400 mt-1.5 text-center">Registrará este partido permanentemente en la base de datos de la gestión actual en tu navegador.</p>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 6: HISTORIAL DE GESTIÓN (BASE DE DATOS LOCAL) -->
+        <div id="tab-historial" class="tab-content hidden flex flex-col gap-5">
+          <div class="border-b border-slate-100 pb-3 flex justify-between items-center">
+            <div>
+              <h2 class="text-lg font-bold text-slate-800">🗄️ Historial de Gestión</h2>
+              <p class="text-xs text-slate-500">Histórico de partidos reportados en este navegador.</p>
+            </div>
+            <button onclick="exportarHistorialCompleto()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-1.5 px-3 rounded-lg shadow transition-all">
+              📥 Exportar Excel (CSV)
+            </button>
+          </div>
+
+          <!-- Listado de Partidos Registrados -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[350px]">
+            <table class="w-full text-left text-xs" id="table-history">
+              <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider">
+                <tr>
+                  <th class="p-3">Fecha</th>
+                  <th class="p-3">Partido</th>
+                  <th class="p-3">Categoría</th>
+                  <th class="p-3">Resultado</th>
+                  <th class="p-3 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-slate-600" id="history-items">
+                <!-- Se inyecta dinámicamente con JS -->
+                <tr>
+                  <td colspan="5" class="p-6 text-center text-slate-400 italic">No hay partidos guardados en el historial de la gestión todavía.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-400">💡 <strong>Nota:</strong> Los datos se guardan de forma permanente en este navegador. Para compartirlos de forma consolidada, puedes exportar la base de datos en formato Excel (CSV) usando el botón superior.</p>
+        </div>
+
+        <!-- Botones de Navegación del Formulario -->
+        <div class="flex justify-between border-t border-slate-100 pt-4 mt-2">
+          <button type="button" id="btn-prev" onclick="navigateTab(-1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2 rounded-lg text-sm transition-all duration-150 disabled:opacity-50" disabled>
+            ⬅️ Anterior
+          </button>
+          <button type="button" id="btn-next" onclick="navigateTab(1)" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all duration-150">
+            Siguiente ➡️
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- SECCIÓN DERECHA: GENERADOR / VISTA PREVIA (5 Columnas) -->
+    <section class="lg:col-span-5 flex flex-col gap-6">
+      
+      <!-- Panel de Acciones Rápidas -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex justify-between items-center">
+        <h3 class="font-bold text-sm text-slate-700">Opciones de Emisión</h3>
+        <button onclick="imprimirReporte()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-2 px-5 rounded-xl transition-all flex items-center gap-1.5 shadow-md">
+          🖨️ Descargar PDF / Imprimir
+        </button>
+      </div>
+
+      <!-- VISTA PREVIA DEL DOCUMENTO TIPO WORD -->
+      <div class="overflow-y-auto max-h-[85vh] border border-slate-300 rounded-xl bg-slate-100 p-4 scrollbar-thin">
+        <div id="printable-report" class="word-page mx-auto shadow-lg relative">
+          
+          <!-- Encabezado de la Asociación (Membrete oficial) -->
+          <div class="border-b-2 border-indigo-950 pb-2 mb-6 text-center">
+            <h4 class="font-bold tracking-widest text-xs text-indigo-950 uppercase" style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt;">Asociación Departamental de Básquetbol Cochabamba</h4>
+            <p class="text-[9px] uppercase tracking-wider text-slate-500 font-bold">Liga Departamental de Básquetbol de Cochabamba (LDBC)</p>
+          </div>
+
+          <!-- Lugar y Fecha de emisión -->
+          <div class="text-right mb-6" style="font-size: 11pt;">
+            <span>Cochabamba, </span>
+            <span id="doc_fecha_inform" class="border-b border-dotted border-slate-400 min-w-[150px] inline-block text-left pl-1 font-semibold">25 de mayo de 2026</span>
+          </div>
+
+          <!-- Destinatario (Ajustado a PRESIDENTE) -->
+          <div class="mb-6 leading-tight" style="font-size: 11pt;">
+            <p class="font-bold">Sr. Saul Villarroel</p>
+            <p class="font-bold text-slate-800">PRESIDENTE Asociación Departamental de Basquetbol Cochabamba</p>
+            <p class="mt-2">Presente.-</p>
+          </div>
+
+          <!-- Referencia -->
+          <div class="mb-6">
+            <p class="font-bold uppercase tracking-wide text-xs">
+              Ref.: Informe partido <span id="doc_ref_equipos" class="text-indigo-900">RAPTORS VS URKUPIÑA</span>
+            </p>
+          </div>
+
+          <!-- Párrafo 1 -->
+          <div class="mb-5 text-justify indent-8 text-xs leading-relaxed" style="font-size: 11pt; text-align: justify; text-indent: 1cm;">
+            Mediante la presente reciba un cordial saludo. En fecha 
+            <span id="doc_fecha_partido" class="font-bold underline">24 de mayo</span> 
+            fui designado como <strong>COMISIONADO TÉCNICO</strong> para el Partido de la 
+            <span id="doc_categoria_rama" class="font-bold">U - 15 VARONES</span> 
+            entre los equipos 
+            <span id="doc_eq_a" class="font-bold">RAPTORS</span> (<span id="doc_prov_a">VINTO</span>) y 
+            <span id="doc_eq_b" class="font-bold">URKUPIÑA</span> (<span id="doc_prov_b">QLLO</span>), 
+            el encuentro se desarrolló en el Coliseo 
+            <span id="doc_coliseo" class="font-bold">BOLIVAR</span> de 
+            (<span id="doc_prov_coliseo" class="italic">VINTO</span>).
+          </div>
+
+          <!-- Párrafo 2 -->
+          <div class="mb-5 text-justify indent-8 text-xs leading-relaxed" style="font-size: 11pt; text-align: justify; text-indent: 1cm;">
+            Me presenté en el escenario a horas 
+            <span id="doc_hora_comis" class="font-bold">19:30</span>, 
+            aproximadamente una hora antes de la programación oficial, y se procedió a realizar la revisión general del escenario deportivo, encontrándose el mismo sin novedades relevantes.
+          </div>
+
+          <!-- Tabla Oficiales de Mesa y Árbitros -->
+          <div class="mb-5">
+            <p class="font-bold text-slate-850 mb-2" style="font-size: 11pt;">En el siguiente cuadro detallo la hora de llegada de los Árbitros y Oficiales de Mesa designados:</p>
+            <table class="w-full border-collapse border border-slate-900 text-left" style="font-size: 10pt;">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-900">
+                  <th class="border border-slate-900 p-1.5 text-center font-bold">Nº</th>
+                  <th class="border border-slate-900 p-1.5 font-bold">NOMBRES</th>
+                  <th class="border border-slate-900 p-1.5 font-bold">ORIGEN</th>
+                  <th class="border border-slate-900 p-1.5 font-bold">CARGO</th>
+                  <th class="border border-slate-900 p-1.5 text-center font-bold">HORA LLEGADA</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="border border-slate-900 p-1.5 text-center">1</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_n_a1">ZAMBRANA JHONNY</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_o_a1">CERCADO</td>
+                  <td class="border border-slate-900 p-1.5 font-semibold">ARBITRO 1</td>
+                  <td class="border border-slate-900 p-1.5 text-center" id="doc_h_a1">19:00</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-900 p-1.5 text-center">2</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_n_a2">FLORES RUTH</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_o_a2">CERCADO</td>
+                  <td class="border border-slate-900 p-1.5 font-semibold">ARBITRO 2</td>
+                  <td class="border border-slate-900 p-1.5 text-center" id="doc_h_a2">19:10</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-900 p-1.5 text-center">3</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_n_om1">REQUE DENILSON</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_o_om1">VINTO</td>
+                  <td class="border border-slate-900 p-1.5 font-semibold">OF. MESA 1</td>
+                  <td class="border border-slate-900 p-1.5 text-center" id="doc_h_om1">19:10</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-900 p-1.5 text-center">4</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_n_om2">SARMENTO BRENDA</td>
+                  <td class="border border-slate-900 p-1.5" id="doc_o_om2">VINTO</td>
+                  <td class="border border-slate-900 p-1.5 font-semibold">OF. MESA 2</td>
+                  <td class="border border-slate-900 p-1.5 text-center" id="doc_h_om2">19:10</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Nóminas -->
+          <div class="mb-5 leading-relaxed" style="font-size: 11pt;">
+            <p class="font-bold mb-1 underline">La entrega de nóminas y documentos de los clubes se realizó según el siguiente detalle:</p>
+            <ul class="list-disc list-inside pl-2">
+              <li>El club <strong id="doc_n_eq_a">RAPTORS</strong>, presentó su nómina a horas <span id="doc_hn_eq_a" class="font-bold">19:50</span>.</li>
+              <li>El club <strong id="doc_n_eq_b">URKUPIÑA</strong>, presentó su nómina a horas <span id="doc_hn_eq_b" class="font-bold">19:40</span>.</li>
+            </ul>
+          </div>
+
+          <!-- Parciales del encuentro -->
+          <div class="mb-5 leading-relaxed" style="font-size: 11pt;">
+            <p class="mb-2">El encuentro se inició a horas programadas. A continuación, se detallan los parciales registrados en el transcurso de los periodos:</p>
+            <div class="bg-slate-50 p-3 rounded border border-slate-450 font-mono text-xs grid grid-cols-2 gap-y-2">
+              <div>Score Primer Cuarto:</div>
+              <div class="text-right font-bold"><span id="doc_p_ea_q1">RAPTORS</span> <span id="doc_q1_a_val">21</span> vs <span id="doc_p_eb_q1">URKUPIÑA</span> <span id="doc_q1_b_val">16</span></div>
+              
+              <div>Score Segundo Cuarto:</div>
+              <div class="text-right font-bold"><span id="doc_p_ea_q2">RAPTORS</span> <span id="doc_q2_a_val">19</span> vs <span id="doc_p_eb_q2">URKUPIÑA</span> <span id="doc_q2_b_val">10</span></div>
+              
+              <div>Score Tercer Cuarto:</div>
+              <div class="text-right font-bold"><span id="doc_p_ea_q3">RAPTORS</span> <span id="doc_q3_a_val">21</span> vs <span id="doc_p_eb_q3">URKUPIÑA</span> <span id="doc_q3_b_val">9</span></div>
+              
+              <div>Score Cuarto Cuarto:</div>
+              <div class="text-right font-bold"><span id="doc_p_ea_q4">RAPTORS</span> <span id="doc_q4_a_val">14</span> vs <span id="doc_p_eb_q4">URKUPIÑA</span> <span id="doc_q4_b_val">12</span></div>
+              
+              <div class="border-t border-slate-350 mt-1.5 pt-1.5 font-bold text-indigo-950">SCORE FINAL:</div>
+              <div class="border-t border-slate-355 mt-1.5 pt-1.5 text-right font-bold text-indigo-955"><span id="doc_p_ea_final">RAPTORS</span> <span id="doc_final_a_val">75</span> vs <span id="doc_p_eb_final">URKUPIÑA</span> <span id="doc_final_b_val">47</span></div>
+            </div>
+          </div>
+
+          <!-- EVALUACIÓN ARBITRAL -->
+          <div class="mb-5 text-justify" style="font-size: 11pt;">
+            <p class="font-bold underline mb-1 uppercase tracking-wider text-[11px] text-indigo-950">Evaluación de Desempeño Arbitral y Oficiales:</p>
+            <div class="bg-slate-50 p-2.5 rounded border border-slate-400 flex flex-col gap-2 text-[10pt]">
+              <div>
+                <strong>Primer Árbitro (<span id="doc_eval_name_a1">MURILLO ARTURO</span>):</strong> 
+                <span id="doc_eval_arbitro_1" class="italic">Mantuvo excelente control de juego y mostró consistencia en las decisiones de contacto de faltas.</span>
+              </div>
+              <div>
+                <strong>Segundo Árbitro (<span id="doc_eval_name_a2">KEA CRISTIAN</span>):</strong> 
+                <span id="doc_eval_arbitro_2" class="italic">Buen posicionamiento en campo defensivo, cooperó bien con el árbitro principal.</span>
+              </div>
+              <div>
+                <strong>Oficiales de Mesa (Control de Juego):</strong> 
+                <span id="doc_eval_oficiales" class="italic">Los oficiales de mesa se mantuvieron concentrados y comunicaron oportunamente los tiempos.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Observaciones -->
+          <div class="mb-5 text-justify" style="font-size: 11pt;">
+            <p class="font-bold underline mb-1">Observaciones presentadas durante el encuentro:</p>
+            <p id="doc_observaciones" class="italic bg-amber-50/50 p-2 border-l-4 border-amber-550 rounded-r text-[10.5pt]">
+              (Ninguna observación registrada para este encuentro.)
+            </p>
+          </div>
+
+          <!-- Firma -->
+          <div class="mt-12 flex flex-col items-center" style="font-size: 11pt;">
+            <div class="w-48 border-t border-slate-900 text-center pt-1 font-bold">
+              COMISIONADO TÉCNICO
+            </div>
+            <p class="text-[10px] text-slate-500">Liga Departamental de Básquetbol de Cochabamba</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Script del Sistema de Automatización -->
+  <script>
+    // Variables de control de pestañas
+    const tabs = ['tab-general', 'tab-equipos', 'tab-arbitros', 'tab-score', 'tab-cierre', 'tab-historial'];
+    let currentTabIndex = 0;
+
+    // Elementos del DOM
+    const form = document.getElementById('arbitraje-form');
+    const totalScoreA = document.getElementById('total_score_a');
+    const totalScoreB = document.getElementById('total_score_b');
+
+    // Mapeo dinámico de datos entre Formulario y Vista Previa
+    const fieldMapping = {
+      'fecha_inform': 'doc_fecha_inform',
+      'fecha': 'doc_fecha_partido',
+      'categoria_rama': 'doc_categoria_rama',
+      'hora_partido': 'doc_hora_partido',
+      'hora_comis': 'doc_hora_comis',
+      'coliseo': 'doc_coliseo',
+      'provincia_coliseo': 'doc_provincia_coliseo',
+      'equipo_a': ['doc_eq_a', 'doc_ref_equipos_a', 'doc_n_eq_a', 'doc_p_ea_q1', 'doc_p_ea_q2', 'doc_p_ea_q3', 'doc_p_ea_q4', 'doc_p_ea_final'],
+      'equipo_b': ['doc_eq_b', 'doc_ref_equipos_b', 'doc_n_eq_b', 'doc_p_eb_q1', 'doc_p_eb_q2', 'doc_p_eb_q3', 'doc_p_eb_q4', 'doc_p_eb_final'],
+      'provincia_a': 'doc_prov_a',
+      'provincia_b': 'doc_prov_b',
+      'hr_docum_eq_a': 'doc_hn_eq_a',
+      'hr_docum_eq_b': 'doc_hn_eq_b',
+      'arbitro_1': 'doc_n_a1',
+      'localidad_a1': 'doc_o_a1',
+      'hr_llegada_a1': 'doc_h_a1',
+      'arbitro_2': 'doc_n_a2',
+      'localidad_a2': 'doc_o_a2',
+      'hr_llegada_a2': 'doc_h_a2',
+      'of_mesa_1': 'doc_n_om1',
+      'localidad_om1': 'doc_o_om1',
+      'hr_llegada_om1': 'doc_h_om1',
+      'of_mesa_2': 'doc_n_om2',
+      'localidad_om2': 'doc_o_om2',
+      'hr_llegada_om2': 'doc_h_om2',
+      'q1_a': 'doc_q1_a_val',
+      'q2_a': 'doc_q2_a_val',
+      'q3_a': 'doc_q3_a_val',
+      'q4_a': 'doc_q4_a_val',
+      'q1_b': 'doc_q1_b_val',
+      'q2_b': 'doc_q2_b_val',
+      'q3_b': 'doc_q3_b_val',
+      'q4_b': 'doc_q4_b_val',
+      'observaciones': 'doc_observaciones',
+      'eval_arbitro_1': 'doc_eval_arbitro_1',
+      'eval_arbitro_2': 'doc_eval_arbitro_2',
+      'eval_oficiales': 'doc_eval_oficiales'
+    };
+
+    // Caso de Ejemplo Real (Proveniente de tus archivos: MODELO BASE DE DATOS.xlsx & MODELO INFORME.docx)
+    const sampleData = {
+      'fecha_inform': '25 de mayo de 2026',
+      'fecha': '24 de mayo',
+      'categoria_rama': 'U - 15 VARONES',
+      'hora_partido': '20:00',
+      'hora_comis': '19:30',
+      'coliseo': 'BOLIVAR',
+      'provincia_coliseo': 'VINTO',
+      'equipo_a': 'RAPTORS',
+      'equipo_b': 'URKUPIÑA',
+      'provincia_a': 'VINTO',
+      'provincia_b': 'QLLO',
+      'hr_docum_eq_a': '19:50',
+      'hr_docum_eq_b': '19:40',
+      'arbitro_1': 'MURILLO ARTURO',
+      'localidad_a1': 'CERCADO',
+      'hr_llegada_a1': '19:15',
+      'arbitro_2': 'KEA CRISTIAN',
+      'localidad_a2': 'CERCADO',
+      'hr_llegada_a2': '19:25',
+      'of_mesa_1': 'VENTURA ROSELIN',
+      'localidad_om1': 'VINTO',
+      'hr_llegada_om1': '17:30',
+      'of_mesa_2': 'REQUE DENILSON',
+      'localidad_om2': 'VINTO',
+      'hr_llegada_om2': '17:30',
+      'q1_a': 9,
+      'q2_a': 14,
+      'q3_a': 22,
+      'q4_a': 26,
+      'q1_b': 11,
+      'q2_b': 19,
+      'q3_b': 12,
+      'q4_b': 18,
+      'observaciones': 'El encuentro transcurrió de manera regular y sin contratiempos extradeportivos.',
+      'eval_arbitro_1': 'Mantuvo excelente control de juego y mostró consistencia en las decisiones de contacto de faltas.',
+      'eval_arbitro_2': 'Buen posicionamiento en campo defensivo, cooperó bien con el árbitro principal aunque puede mejorar la velocidad en transiciones de contraataque.',
+      'eval_oficiales': 'Los oficiales de mesa se mantuvieron concentrados y comunicaron oportunamente los tiempos y faltas acumuladas.'
+    };
+
+    // Inicializar listeners y base de datos local al cargar la página
+    window.onload = function() {
+      setupFormListeners();
+      calcularScores();
+      actualizarVistaPreviaRef();
+      actualizarNombresEvaluacion();
+      actualizarTablaHistorial();
+    };
+
+    // Escucha de entradas en el formulario
+    function setupFormListeners() {
+      Object.keys(fieldMapping).forEach(inputId => {
+        const input = document.getElementById(inputId);
+        if (input) {
+          input.addEventListener('input', () => {
+            updatePreview(inputId, input.value);
+            if (inputId.startsWith('q') || inputId === 'equipo_a' || inputId === 'equipo_b') {
+              calcularScores();
+            }
+            if (inputId === 'equipo_a' || inputId === 'equipo_b') {
+              actualizarVistaPreviaRef();
+            }
+            if (inputId === 'arbitro_1' || inputId === 'arbitro_2') {
+              actualizarNombresEvaluacion();
+            }
+          });
+        }
+      });
+    }
+
+    // Sincroniza nombres de los árbitros con las etiquetas de evaluación en el formulario y la vista previa
+    function actualizarNombresEvaluacion() {
+      const a1 = document.getElementById('arbitro_1').value.trim() || "Árbitro 1";
+      const a2 = document.getElementById('arbitro_2').value.trim() || "Árbitro 2";
+
+      document.getElementById('lbl_eval_a1').innerText = a1;
+      document.getElementById('lbl_eval_a2').innerText = a2;
+      document.getElementById('doc_eval_name_a1').innerText = a1.toUpperCase();
+      document.getElementById('doc_eval_name_a2').innerText = a2.toUpperCase();
+    }
+
+    // Actualiza la vista previa del documento para un campo específico
+    function updatePreview(inputId, val) {
+      const targetIds = fieldMapping[inputId];
+      if (!targetIds) return;
+
+      const formatVal = val.trim() === "" ? "_________" : val;
+
+      if (Array.isArray(targetIds)) {
+        targetIds.forEach(targetId => {
+          const el = document.getElementById(targetId);
+          if (el) el.innerText = formatVal;
+        });
+      } else {
+        const el = document.getElementById(targetIds);
+        if (el) {
+          if (inputId === 'observaciones' && val.trim() === "") {
+            el.innerText = "(Ninguna observación registrada para este encuentro.)";
+          } else if (inputId.startsWith('eval_') && val.trim() === "") {
+            el.innerText = "Evaluación de desempeño no registrada.";
+          } else {
+            el.innerText = formatVal;
+          }
+        }
+      }
+    }
+
+    // Calcula dinámicamente los puntajes finales
+    function calcularScores() {
+      const q1A = parseInt(document.getElementById('q1_a').value) || 0;
+      const q2A = parseInt(document.getElementById('q2_a').value) || 0;
+      const q3A = parseInt(document.getElementById('q3_a').value) || 0;
+      const q4A = parseInt(document.getElementById('q4_a').value) || 0;
+      const sumA = q1A + q2A + q3A + q4A;
+
+      const q1B = parseInt(document.getElementById('q1_b').value) || 0;
+      const q2B = parseInt(document.getElementById('q2_b').value) || 0;
+      const q3B = parseInt(document.getElementById('q3_b').value) || 0;
+      const q4B = parseInt(document.getElementById('q4_b').value) || 0;
+      const sumB = q1B + q2B + q3B + q4B;
+
+      totalScoreA.innerText = sumA;
+      totalScoreB.innerText = sumB;
+
+      document.getElementById('doc_final_a_val').innerText = sumA;
+      document.getElementById('doc_final_b_val').innerText = sumB;
+
+      // Actualizar etiquetas del score
+      const eqA = document.getElementById('equipo_a').value || "Equipo A";
+      const eqB = document.getElementById('equipo_b').value || "Equipo B";
+      document.getElementById('label-score-eqA').innerText = eqA;
+      document.getElementById('label-score-eqB').innerText = eqB;
+    }
+
+    // Actualiza el título de referencia del informe
+    function actualizarVistaPreviaRef() {
+      const eqA = (document.getElementById('equipo_a').value || "EQUIPO A").toUpperCase();
+      const eqB = (document.getElementById('equipo_b').value || "EQUIPO B").toUpperCase();
+      document.getElementById('doc_ref_equipos').innerText = `${eqA} VS ${eqB}`;
+    }
+
+    // Alternar entre pestañas del formulario virtual
+    function switchTab(tabId) {
+      tabs.forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+        document.getElementById('btn-' + id).className = "tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all duration-150";
+      });
+
+      document.getElementById(tabId).classList.remove('hidden');
+      document.getElementById('btn-' + tabId).className = "tab-btn flex-1 min-w-[100px] text-center py-2.5 px-3 rounded-lg text-sm font-semibold text-indigo-700 bg-indigo-50 transition-all duration-150";
+
+      currentTabIndex = tabs.indexOf(tabId);
+      updateNavigationButtons();
+    }
+
+    // Navegar de forma secuencial por el formulario
+    function navigateTab(direction) {
+      let targetIndex = currentTabIndex + direction;
+      if (targetIndex >= 0 && targetIndex < tabs.length) {
+        switchTab(tabs[targetIndex]);
+      }
+    }
+
+    // Actualiza los estados de habilitación de los botones Anterior / Siguiente
+    function updateNavigationButtons() {
+      document.getElementById('btn-prev').disabled = currentTabIndex === 0;
+      const nextBtn = document.getElementById('btn-next');
+      if (currentTabIndex === tabs.length - 1) {
+        nextBtn.innerHTML = "Fin de Pestañas";
+        nextBtn.className = "bg-slate-300 text-slate-600 font-semibold px-4 py-2 rounded-lg text-sm transition-all duration-150 cursor-not-allowed";
+        nextBtn.onclick = null;
+      } else {
+        nextBtn.innerHTML = "Siguiente ➡️";
+        nextBtn.className = "bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all duration-150";
+        nextBtn.onclick = () => navigateTab(1);
+      }
+    }
+
+    // Cargar los datos del caso de prueba
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      Object.keys(sampleData).forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+          input.value = sampleData[id];
+          updatePreview(id, String(sampleData[id]));
+        }
+      });
+      calcularScores();
+      actualizarVistaPreviaRef();
+      actualizarNombresEvaluacion();
+      showToast("Se cargaron los datos del informe del partido Raptors vs Urkupiña", "🏀");
+      switchTab('tab-general');
+    });
+
+    // Limpiar todos los campos
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      form.reset();
+      Object.keys(fieldMapping).forEach(id => {
+        updatePreview(id, "");
+      });
+      calcularScores();
+      actualizarVistaPreviaRef();
+      actualizarNombresEvaluacion();
+      showToast("Todos los campos han sido limpiados.", "🧹");
+    });
+
+    // Notificaciones emergentes customizadas
+    function showToast(message, icon = "✅") {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-icon').innerText = icon;
+      document.getElementById('toast-text').innerText = message;
+      
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-10', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+      }, 50);
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-10', 'opacity-0');
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 3500);
+    }
+
+    // Lanzar impresión (Guardar como PDF) enfocada
+    function imprimirReporte() {
+      window.print();
+    }
+
+    /* ==========================================================================
+       SISTEMA DE HISTORIAL DE GESTIÓN (BASE DE DATOS LOCALSTORAGE)
+       ========================================================================== */
+
+    // Obtener historial desde localStorage
+    function getHistorial() {
+      const hist = localStorage.getItem('ldbc_historial_arbitraje');
+      return hist ? JSON.parse(hist) : [];
+    }
+
+    // Guardar partido en localStorage
+    function guardarEnHistorial() {
+      const eqA = document.getElementById('equipo_a').value.trim();
+      const eqB = document.getElementById('equipo_b').value.trim();
+      const fecha = document.getElementById('fecha').value.trim();
+
+      if (!eqA || !eqB || !fecha) {
+        showToast("Error: Faltan datos esenciales (Fecha del partido y nombres de los equipos)", "❌");
+        switchTab('tab-general');
+        return;
+      }
+
+      const partidoData = {
+        id: Date.now().toString(),
+        fecha_inform: document.getElementById('fecha_inform').value,
+        fecha: fecha,
+        equipo_a: eqA,
+        provincia_a: document.getElementById('provincia_a').value,
+        equipo_b: eqB,
+        provincia_b: document.getElementById('provincia_b').value,
+        categoria_rama: document.getElementById('categoria_rama').value,
+        coliseo: document.getElementById('coliseo').value,
+        provincia_coliseo: document.getElementById('provincia_coliseo').value,
+        hora_partido: document.getElementById('hora_partido').value,
+        hora_comis: document.getElementById('hora_comis').value,
+        arbitro_1: document.getElementById('arbitro_1').value,
+        localidad_a1: document.getElementById('localidad_a1').value,
+        hr_llegada_a1: document.getElementById('hr_llegada_a1').value,
+        arbitro_2: document.getElementById('arbitro_2').value,
+        localidad_a2: document.getElementById('localidad_a2').value,
+        hr_llegada_a2: document.getElementById('hr_llegada_a2').value,
+        of_mesa_1: document.getElementById('of_mesa_1').value,
+        localidad_om1: document.getElementById('localidad_om1').value,
+        hr_llegada_om1: document.getElementById('hr_llegada_om1').value,
+        of_mesa_2: document.getElementById('of_mesa_2').value,
+        localidad_om2: document.getElementById('localidad_om2').value,
+        hr_llegada_om2: document.getElementById('hr_llegada_om2').value,
+        hr_docum_eq_a: document.getElementById('hr_docum_eq_a').value,
+        hr_docum_eq_b: document.getElementById('hr_docum_eq_b').value,
+        q1_a: document.getElementById('q1_a').value,
+        q2_a: document.getElementById('q2_a').value,
+        q3_a: document.getElementById('q3_a').value,
+        q4_a: document.getElementById('q4_a').value,
+        q1_b: document.getElementById('q1_b').value,
+        q2_b: document.getElementById('q2_b').value,
+        q3_b: document.getElementById('q3_b').value,
+        q4_b: document.getElementById('q4_b').value,
+        score_final_a: document.getElementById('total_score_a').innerText,
+        score_final_b: document.getElementById('total_score_b').innerText,
+        observaciones: document.getElementById('observaciones').value,
+        eval_arbitro_1: document.getElementById('eval_arbitro_1').value,
+        eval_arbitro_2: document.getElementById('eval_arbitro_2').value,
+        eval_oficiales: document.getElementById('eval_oficiales').value
+      };
+
+      let historial = getHistorial();
+      // Si existe un partido guardado con los mismos nombres y fecha, lo sobrescribe; si no, lo agrega
+      const index = historial.findIndex(p => p.fecha === fecha && p.equipo_a === eqA && p.equipo_b === eqB);
+      if (index >= 0) {
+        historial[index] = partidoData;
+      } else {
+        historial.push(partidoData);
+      }
+
+      localStorage.setItem('ldbc_historial_arbitraje', JSON.stringify(historial));
+      showToast("¡Partido guardado con éxito en el historial de la gestión!", "💾");
+      actualizarTablaHistorial();
+      switchTab('tab-historial');
+    }
+
+    // Renderizar tabla del historial
+    function actualizarTablaHistorial() {
+      const historial = getHistorial();
+      const container = document.getElementById('history-items');
+      container.innerHTML = "";
+
+      if (historial.length === 0) {
+        container.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 italic">No hay partidos guardados en el historial de la gestión todavía.</td></tr>`;
+        return;
+      }
+
+      historial.forEach(p => {
+        const row = document.createElement('tr');
+        row.className = "hover:bg-slate-50 transition-all";
+        row.innerHTML = `
+          <td class="p-3 font-semibold text-slate-700">${p.fecha}</td>
+          <td class="p-3 font-bold text-indigo-900">${p.equipo_a} vs ${p.equipo_b}</td>
+          <td class="p-3 text-slate-500">${p.categoria_rama}</td>
+          <td class="p-3 font-bold">${p.score_final_a} - ${p.score_final_b}</td>
+          <td class="p-3 text-center flex justify-center gap-1">
+            <button onclick="cargarPartido('${p.id}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2 py-1 rounded text-xs transition-all">📂 Cargar</button>
+            <button onclick="eliminarPartido('${p.id}')" class="bg-red-50 hover:bg-red-100 text-red-600 font-semibold px-2 py-1 rounded text-xs transition-all">🗑️ Quitar</button>
+          </td>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    // Volver a cargar un partido guardado para visualizarlo o reimprimirlo
+    function cargarPartido(id) {
+      const historial = getHistorial();
+      const p = historial.find(item => item.id === id);
+      if (!p) return;
+
+      Object.keys(p).forEach(key => {
+        if (key === 'id' || key.startsWith('score_final')) return;
+        const input = document.getElementById(key);
+        if (input) {
+          input.value = p[key];
+          updatePreview(key, String(p[key]));
+        }
+      });
+
+      calcularScores();
+      actualizarVistaPreviaRef();
+      actualizarNombresEvaluacion();
+      showToast(`Se cargó el reporte de: ${p.equipo_a} vs ${p.equipo_b}`, "📂");
+      switchTab('tab-general');
+    }
+
+    // Eliminar un partido del historial
+    function eliminarPartido(id) {
+      if (!confirm("¿Está seguro de que desea eliminar este partido del historial de gestión?")) return;
+      let historial = getHistorial();
+      historial = historial.filter(p => p.id !== id);
+      localStorage.setItem('ldbc_historial_arbitraje', JSON.stringify(historial));
+      actualizarTablaHistorial();
+      showToast("Partido removido del historial", "🗑️");
+    }
+
+    // Exportar todo el historial en un formato consolidado compatible con Excel (CSV)
+    function exportarHistorialCompleto() {
+      const historial = getHistorial();
+      if (historial.length === 0) {
+        showToast("No hay datos en el historial para exportar.", "❌");
+        return;
+      }
+
+      // Definir todas las columnas del Excel original
+      const headers = [
+        'FECHA INFORM', 'FECHA', 'EQUIPO A', 'PROVINCIA A', 'EQUIPO B', 'PROVINCIA B',
+        'CATEGOR/RAMA', 'COLISEO', 'PROVINCIA COLISEO', 'HORA PARTIDO', 'HORA COMIS',
+        'ARBITRO 1', 'LOCALIDAD A1', 'HR LLEGADA A1', 'ARBITRO 2', 'LOCALIDAD A2', 'HR LLEGADA A2',
+        'OF MESA 1', 'LOCALIDAD OM1', 'HR LLEGADA OM1', 'OF MESA 2', 'LOCALIDAD OM2', 'HR LLEGADA OM2',
+        'HR DOCUM EQ A', 'HR DOCUM EQ B', '1º Q A', '1º Q B', '2º Q A', '2º Q B', '3º Q A', '3º Q B', '4º Q A', '4º Q B',
+        'SCORE FINAL A', 'SCORE FINAL B', 'OBSERVACIONES', 'EVAL_ARBITRO_1', 'EVAL_ARBITRO_2', 'EVAL_MESA_OFICIALES'
+      ];
+
+      const rows = historial.map(p => {
+        return [
+          p.fecha_inform, p.fecha, p.equipo_a, p.provincia_a, p.equipo_b, p.provincia_b,
+          p.categoria_rama, p.coliseo, p.provincia_coliseo, p.hora_partido, p.hora_comis,
+          p.arbitro_1, p.localidad_a1, p.hr_llegada_a1, p.arbitro_2, p.localidad_a2, p.hr_llegada_a2,
+          p.of_mesa_1, p.localidad_om1, p.hr_llegada_om1, p.of_mesa_2, p.localidad_om2, p.hr_llegada_om2,
+          p.hr_docum_eq_a, p.hr_docum_eq_b, p.q1_a, p.q1_b, p.q2_a, p.q2_b, p.q3_a, p.q3_b, p.q4_a, p.q4_b,
+          p.score_final_a, p.score_final_b, p.observaciones, p.eval_arbitro_1, p.eval_arbitro_2, p.eval_oficiales
+        ].map(val => {
+          const text = String(val || '').replace(/"/g, '""');
+          return text.includes(',') || text.includes('\n') || text.includes('"') ? `"${text}"` : text;
+        }).join(',');
+      });
+
+      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + headers.join(',') + "\n" + rows.join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Master_Historial_LDBC_Gestion_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast("Historial exportado con éxito para Excel", "📊");
+    }
+  </script>
+</body>
+</html>
